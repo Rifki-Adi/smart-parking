@@ -55,7 +55,13 @@ $u = $conn->query("SELECT * FROM profiles WHERE id = '$uid'")->fetch();
             <div class="card card-custom p-4 text-center border-0">
                 <i class="fas fa-user-circle fa-4x mb-3" style="color: var(--accent-color);"></i>
                 <h5 class="fw-bold mb-1" style="color: var(--primary-color);"><?= htmlspecialchars($u['nama']) ?></h5>
-                <span class="badge bg-secondary mb-3"><?= htmlspecialchars($u['plat_nomor']) ?></span>
+                <span class="badge bg-secondary mb-2"><?= htmlspecialchars($u['plat_nomor']) ?></span>
+                
+                <div class="text-muted small mb-3 text-start bg-light p-2 rounded text-center">
+                    <div class="mb-1"><i class="fas fa-envelope text-primary me-1"></i> <?= htmlspecialchars($u['email'] ?? 'Belum ada email') ?></div>
+                    <div><i class="fas fa-phone text-success me-1"></i> <?= htmlspecialchars($u['no_hp'] ?? 'Belum ada No. HP') ?></div>
+                </div>
+
                 <div class="bg-light p-3 rounded-4">
                     <small class="text-muted fw-bold d-block">SALDO ANDA</small>
                     <h3 id="teks-saldo" class="text-success fw-bold mb-0">Rp <?= number_format($u['saldo'],0,',','.') ?></h3>
@@ -89,7 +95,7 @@ $u = $conn->query("SELECT * FROM profiles WHERE id = '$uid'")->fetch();
                     <i class="fas fa-circle text-danger me-1"></i> Terisi
                 </div>
                 
-                <div class="row g-3" id="slot-area-container">
+                <div class="row g-3 row-cols-2 row-cols-md-5" id="slot-area-container">
                     <div class="col-12 text-center py-3 text-muted"><i class="fas fa-circle-notch fa-spin me-2"></i>Memuat Area Parkir...</div>
                 </div>
             </div>
@@ -193,7 +199,8 @@ $u = $conn->query("SELECT * FROM profiles WHERE id = '$uid'")->fetch();
                     cls = 'slot-reserved'; btn_html = `<div class="badge bg-secondary w-100 py-2 mt-2 rounded-pill shadow-sm">RESERVED</div>`;
                 }
                 
-                htmlContainer += `<div class="col-6 col-md-3"><div id="slot-box-${slot.slot_nomor}" class="slot-card p-3 border rounded-4 text-center ${cls}"><i class="fas fa-car fa-2x mb-2"></i><h6 class="fw-bold mb-0">Slot ${slot.slot_nomor}</h6><div id="slot-btn-${slot.slot_nomor}">${btn_html}</div></div></div>`;
+                // PERBAIKAN: Menggunakan div class="col" agar otomatis membagi 5 secara sejajar
+                htmlContainer += `<div class="col"><div id="slot-box-${slot.slot_nomor}" class="slot-card p-3 border rounded-4 text-center ${cls}"><i class="fas fa-car fa-2x mb-2"></i><h6 class="fw-bold mb-0">Slot ${slot.slot_nomor}</h6><div id="slot-btn-${slot.slot_nomor}">${btn_html}</div></div></div>`;
             });
             document.getElementById('slot-area-container').innerHTML = htmlContainer;
         } catch (e) {}
@@ -250,25 +257,19 @@ $u = $conn->query("SELECT * FROM profiles WHERE id = '$uid'")->fetch();
     }
 
 
-    // --- 2. LOGIKA POP-UP RIWAYAT SAYA ---
-    let globalTrxData = [];
-    let liveTrxInterval = null;
-    let sortModalCol = 'created_at';
-    let sortModalDir = 'desc';
+    // --- LOGIKA POP-UP RIWAYAT ---
+    let globalTrxData = []; let liveTrxInterval = null; let sortModalCol = 'created_at'; let sortModalDir = 'desc';
 
     function bukaModalRiwayat() {
         document.getElementById('trx_table_body').innerHTML = '<tr><td colspan="4" class="text-center py-4"><div class="spinner-border text-primary" role="status"></div><br>Memuat data riwayat live...</td></tr>';
         resetFilterModal(false); 
         new bootstrap.Modal(document.getElementById('modalTrx')).show();
-        
         fetchAndRenderLive();
         if(liveTrxInterval) clearInterval(liveTrxInterval);
         liveTrxInterval = setInterval(fetchAndRenderLive, 2000);
     }
 
-    document.getElementById('modalTrx').addEventListener('hidden.bs.modal', function () {
-        clearInterval(liveTrxInterval);
-    });
+    document.getElementById('modalTrx').addEventListener('hidden.bs.modal', function () { clearInterval(liveTrxInterval); });
 
     async function fetchAndRenderLive() {
         try {
@@ -279,67 +280,37 @@ $u = $conn->query("SELECT * FROM profiles WHERE id = '$uid'")->fetch();
     }
 
     function setSortTrx(colName) {
-        if (sortModalCol === colName) {
-            sortModalDir = sortModalDir === 'asc' ? 'desc' : 'asc';
-        } else {
-            sortModalCol = colName;
-            sortModalDir = 'asc';
-        }
-        updateSortIconsTrx();
-        renderTrxTable();
+        if (sortModalCol === colName) { sortModalDir = sortModalDir === 'asc' ? 'desc' : 'asc'; } else { sortModalCol = colName; sortModalDir = 'asc'; }
+        updateSortIconsTrx(); renderTrxTable();
     }
 
     function updateSortIconsTrx() {
         const cols = ['created_at', 'tipe', 'jumlah', 'keterangan'];
         cols.forEach(c => {
-            let icon = document.getElementById('icon-sort-modal-' + c);
-            icon.className = 'icon-sort';
-            if (c === sortModalCol) {
-                icon.classList.add('fas');
-                icon.classList.add(sortModalDir === 'asc' ? 'fa-sort-up' : 'fa-sort-down');
-                icon.classList.add('active');
-            } else {
-                icon.classList.add('fas', 'fa-sort');
-            }
+            let icon = document.getElementById('icon-sort-modal-' + c); icon.className = 'icon-sort';
+            if (c === sortModalCol) { icon.classList.add('fas'); icon.classList.add(sortModalDir === 'asc' ? 'fa-sort-up' : 'fa-sort-down'); icon.classList.add('active'); } else { icon.classList.add('fas', 'fa-sort'); }
         });
     }
 
     function resetFilterModal(doRender = true) { 
-        document.getElementById('filter_modal_tipe').value = 'all'; 
-        document.getElementById('filter_modal_tgl').value = ''; 
-        sortModalCol = 'created_at';
-        sortModalDir = 'desc';
-        updateSortIconsTrx();
-        if (doRender && globalTrxData.length > 0) renderTrxTable(); 
+        document.getElementById('filter_modal_tipe').value = 'all'; document.getElementById('filter_modal_tgl').value = ''; sortModalCol = 'created_at'; sortModalDir = 'desc';
+        updateSortIconsTrx(); if (doRender && globalTrxData.length > 0) renderTrxTable(); 
     }
 
     function renderTrxTable() {
-        let filterType = document.getElementById('filter_modal_tipe').value;
-        let filterDate = document.getElementById('filter_modal_tgl').value;
-        let dataToRender = [...globalTrxData]; 
+        let filterType = document.getElementById('filter_modal_tipe').value; let filterDate = document.getElementById('filter_modal_tgl').value; let dataToRender = [...globalTrxData]; 
         
         if (filterDate !== '') { dataToRender = dataToRender.filter(t => t.created_at.substring(0, 10) === filterDate); }
         if (filterType !== 'all') { dataToRender = dataToRender.filter(t => t.tipe === filterType); }
         
         dataToRender.sort((a, b) => {
             let valA, valB;
-            if (sortModalCol === 'created_at') {
-                valA = new Date(a.created_at).getTime(); valB = new Date(b.created_at).getTime();
-            } else if (sortModalCol === 'jumlah') {
-                valA = parseInt(a.jumlah); valB = parseInt(b.jumlah);
-            } else {
-                valA = (a[sortModalCol] || '').toString().toLowerCase(); valB = (b[sortModalCol] || '').toString().toLowerCase();
-            }
-
-            if (valA < valB) return sortModalDir === 'asc' ? -1 : 1;
-            if (valA > valB) return sortModalDir === 'asc' ? 1 : -1;
-            return 0;
+            if (sortModalCol === 'created_at') { valA = new Date(a.created_at).getTime(); valB = new Date(b.created_at).getTime(); } else if (sortModalCol === 'jumlah') { valA = parseInt(a.jumlah); valB = parseInt(b.jumlah); } else { valA = (a[sortModalCol] || '').toString().toLowerCase(); valB = (b[sortModalCol] || '').toString().toLowerCase(); }
+            if (valA < valB) return sortModalDir === 'asc' ? -1 : 1; if (valA > valB) return sortModalDir === 'asc' ? 1 : -1; return 0;
         });
         
         let html = '';
-        if (dataToRender.length === 0) {
-            html = '<tr><td colspan="4" class="text-center py-4 text-muted">Tidak ada transaksi pada filter ini.</td></tr>';
-        } else {
+        if (dataToRender.length === 0) { html = '<tr><td colspan="4" class="text-center py-4 text-muted">Tidak ada transaksi pada filter ini.</td></tr>'; } else {
             dataToRender.forEach(t => {
                 let badge = 'bg-secondary'; let label = t.tipe.toUpperCase();
                 if(t.tipe === 'topup') { badge = 'bg-success'; label = 'Top Up'; }
@@ -350,28 +321,10 @@ $u = $conn->query("SELECT * FROM profiles WHERE id = '$uid'")->fetch();
                 if(t.tipe === 'hangus') { badge = 'bg-danger'; label = 'Hangus'; }
                 if(t.tipe === 'penalty') { badge = 'bg-danger'; label = 'Hangus (Data Lama)'; }
                 
-                // PERBAIKAN: FORMAT + DAN - PADA JUMLAH TRANSAKSI
-                let amount = parseInt(t.jumlah);
-                let prefix = 'Rp ';
-                let colorTxt = 'fw-bold';
+                let amount = parseInt(t.jumlah); let prefix = 'Rp '; let colorTxt = 'fw-bold';
+                if (t.tipe === 'topup' && amount > 0) { prefix = '+ Rp '; colorTxt = 'text-success fw-bold'; } else if (amount > 0) { prefix = '- Rp '; colorTxt = 'text-danger fw-bold'; } else { prefix = 'Rp '; colorTxt = 'text-muted fw-bold'; }
                 
-                if (t.tipe === 'topup' && amount > 0) {
-                    prefix = '+ Rp ';
-                    colorTxt = 'text-success fw-bold'; // Hijau
-                } else if (amount > 0) {
-                    prefix = '- Rp ';
-                    colorTxt = 'text-danger fw-bold'; // Merah
-                } else {
-                    prefix = 'Rp ';
-                    colorTxt = 'text-muted fw-bold'; // Abu-abu
-                }
-                
-                html += `<tr>
-                    <td class="ps-4"><span class="fw-bold d-block small">${t.hari_indo}, ${t.tgl_indo}</span><span class="text-muted small"><i class="fas fa-clock me-1"></i>${t.jam_indo} WIB</span></td>
-                    <td><span class="badge ${badge} bg-opacity-10 text-${badge.replace('bg-','')} border border-${badge.replace('bg-','')}">${label}</span></td>
-                    <td class="text-end ${colorTxt}">${prefix}${amount.toLocaleString('id-ID')}</td>
-                    <td class="pe-4 small text-muted">${t.keterangan || '-'}</td>
-                </tr>`;
+                html += `<tr><td class="ps-4"><span class="fw-bold d-block small">${t.hari_indo}, ${t.tgl_indo}</span><span class="text-muted small"><i class="fas fa-clock me-1"></i>${t.jam_indo} WIB</span></td><td><span class="badge ${badge} bg-opacity-10 text-${badge.replace('bg-','')} border border-${badge.replace('bg-','')}">${label}</span></td><td class="text-end ${colorTxt}">${prefix}${amount.toLocaleString('id-ID')}</td><td class="pe-4 small text-muted">${t.keterangan || '-'}</td></tr>`;
             });
         }
         document.getElementById('trx_table_body').innerHTML = html;
